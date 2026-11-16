@@ -4,6 +4,7 @@ import { getTenantCosting, listTenantInvoices } from "@/lib/data/costing";
 import { getPaymentSettings } from "@/lib/data/payment-settings";
 import CostingPanel from "@/components/CostingPanel";
 import {
+  cancelPaidInvoiceAction,
   createInvoiceAction,
   deleteFeeAction,
   deleteInvoiceAction,
@@ -44,6 +45,7 @@ export default async function CostingTab({ id }: { id: string }) {
       editInvoice={editInvoiceAction.bind(null, id)}
       deleteInvoice={deleteInvoiceAction.bind(null, id)}
       markPaid={markInvoicePaidAction.bind(null, id)}
+      cancelPaid={cancelPaidInvoiceAction.bind(null, id)}
       previewInvoice={previewInvoiceAction.bind(null, id)}
       markRegistrarPaid={registrarPaidAction.bind(null, id)}
     />

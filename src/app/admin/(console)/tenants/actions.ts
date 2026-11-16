@@ -590,6 +590,29 @@ export async function markInvoicePaidAction(
   return { saved: true };
 }
 
+// Cancels a paid invoice (it becomes void). The reason is required; the server
+// validates it again and refuses any invoice that is not paid. Not logged.
+export async function cancelPaidInvoiceAction(
+  tenantId: string,
+  invoiceId: string,
+  _prev: CostingFormState,
+  formData: FormData,
+): Promise<CostingFormState> {
+  const token = await requireToken();
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!reason) return { error: "Enter the reason for cancelling this invoice." };
+  if (reason.length > 500) return { error: "The reason must be 500 characters or fewer." };
+
+  try {
+    await apiPost(`/admin/tenants/${tenantId}/invoices/${invoiceId}/cancel`, { reason }, token);
+  } catch (err) {
+    unstable_rethrow(err);
+    return { error: err instanceof ApiError ? err.message : "Failed to cancel the paid invoice." };
+  }
+  revalidatePath(`/admin/tenants/${tenantId}`);
+  return { saved: true };
+}
+
 // One action for the four buttons. The recipient of a send is resolved by
 // tenantcore from the tenant's contact email; nothing about it is sent here.
 export async function invoiceStepAction(

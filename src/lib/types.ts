@@ -455,6 +455,10 @@ export interface Invoice {
   sent_at: string | null;
   sent_to: string;
   paid_at: string | null;
+  // Set when a paid invoice was cancelled (status becomes "void"); empty and
+  // null otherwise. paid_at and payment stay populated for the audit trail.
+  cancel_reason?: string;
+  cancelled_at?: string | null;
   payment_instructions: PaymentInstructions | null;
   payment: InvoicePayment | null;
   created_at: string;

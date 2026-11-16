@@ -23,7 +23,8 @@ type InvoiceStepAction = (invoiceId: string, step: InvoiceStep) => Promise<Costi
 type DeleteInvoice = (invoiceId: string, prev: CostingFormState) => Promise<CostingFormState>;
 type EditInvoice = (invoiceId: string, prev: CostingFormState, formData: FormData) => Promise<CostingFormState>;
 type MarkPaid = (invoiceId: string, total: number, prev: CostingFormState, formData: FormData) => Promise<CostingFormState>;
-type PreviewInvoice = (invoiceId: string) => Promise<InvoicePreviewState>;
+type CancelPaid = (invoiceId: string, prev: CostingFormState, formData: FormData) => Promise<CostingFormState>;
+type PreviewInvoice =(invoiceId: string) => Promise<InvoicePreviewState>;
 type MarkRegistrarPaid = (domainId: string) => Promise<CostingFormState>;
 
 const th = "label text-paper/35 font-normal px-4 py-3";
@@ -198,6 +199,7 @@ export default function CostingPanel({
   editInvoice,
   deleteInvoice,
   markPaid,
+  cancelPaid,
   previewInvoice,
   paymentConfigured,
   markRegistrarPaid,
@@ -214,6 +216,7 @@ export default function CostingPanel({
   editInvoice: EditInvoice;
   deleteInvoice: DeleteInvoice;
   markPaid: MarkPaid;
+  cancelPaid: CancelPaid;
   previewInvoice: PreviewInvoice;
   // False until our bank details are saved; sending is then blocked.
   paymentConfigured: boolean;
@@ -224,7 +227,7 @@ export default function CostingPanel({
       <DomainPayments costing={costing} markRegistrarPaid={markRegistrarPaid} />
       <FeesSection costing={costing} domains={domains} nowIso={nowIso} saveFee={saveFee} deleteFee={deleteFee} />
       <InvoiceBuilder costing={costing} createInvoice={createInvoice} />
-      <InvoiceList invoices={invoices} invoiceStep={invoiceStep} editInvoice={editInvoice} deleteInvoice={deleteInvoice} markPaid={markPaid} previewInvoice={previewInvoice} paymentConfigured={paymentConfigured} nowIso={nowIso} />
+      <InvoiceList invoices={invoices} invoiceStep={invoiceStep} editInvoice={editInvoice} deleteInvoice={deleteInvoice} markPaid={markPaid} cancelPaid={cancelPaid} previewInvoice={previewInvoice} paymentConfigured={paymentConfigured} nowIso={nowIso} />
     </div>
   );
 }
@@ -674,6 +677,7 @@ function InvoiceList({
   editInvoice,
   deleteInvoice,
   markPaid,
+  cancelPaid,
   previewInvoice,
   paymentConfigured,
   nowIso,
@@ -683,6 +687,7 @@ function InvoiceList({
   editInvoice: EditInvoice;
   deleteInvoice: DeleteInvoice;
   markPaid: MarkPaid;
+  cancelPaid: CancelPaid;
   previewInvoice: PreviewInvoice;
   paymentConfigured: boolean;
   nowIso: string;
@@ -759,7 +764,16 @@ function InvoiceList({
                         sent {day(inv.sent_at)} to {inv.sent_to}
                       </span>
                     )}
-                    {inv.paid_at && <span className="label text-paper/35 block mt-1">paid {day(inv.paid_at)}</span>}
+                    {inv.paid_at && (
+                      <span className="label text-paper/35 block mt-1">
+                        {inv.status === "void" ? `was paid on ${day(inv.paid_at)}` : `paid ${day(inv.paid_at)}`}
+                      </span>
+                    )}
+                    {inv.status === "void" && inv.cancel_reason && (
+                      <span className="label text-paper/55 block mt-1 max-w-xs break-words">
+                        payment cancelled{inv.cancelled_at ? ` ${day(inv.cancelled_at)}` : ""}: {inv.cancel_reason}
+                      </span>
+                    )}
                     {inv.payment && <PaymentRecord payment={inv.payment} />}
                     {inv.payment_instructions && <SentInstructions pay={inv.payment_instructions} />}
                   </td>
@@ -770,6 +784,7 @@ function InvoiceList({
                       editInvoice={editInvoice}
                       deleteInvoice={deleteInvoice}
                       markPaid={markPaid}
+                      cancelPaid={cancelPaid}
                       onPreview={() => openPreview(inv)}
                       paymentConfigured={paymentConfigured}
                       nowIso={nowIso}
@@ -884,6 +899,7 @@ function InvoiceButtons({
   editInvoice,
   deleteInvoice,
   markPaid,
+  cancelPaid,
   onPreview,
   paymentConfigured,
   nowIso,
@@ -893,6 +909,7 @@ function InvoiceButtons({
   editInvoice: EditInvoice;
   deleteInvoice: DeleteInvoice;
   markPaid: MarkPaid;
+  cancelPaid: CancelPaid;
   onPreview: () => void;
   paymentConfigured: boolean;
   nowIso: string;
@@ -932,6 +949,7 @@ function InvoiceButtons({
           <DisabledAction label="Resend" reason={NOT_CONFIGURED} />
         ))}
       {invoice.status === "sent" && <MarkPaidForm invoice={invoice} markPaid={markPaid} nowIso={nowIso} />}
+      {invoice.status === "paid" && <CancelPaidForm invoice={invoice} cancelPaid={cancelPaid} />}
       {(invoice.status === "draft" || invoice.status === "sent") && (
         <StepButton
           label="Void"
@@ -1063,7 +1081,11 @@ function MarkPaidForm({ invoice, markPaid, nowIso }: { invoice: Invoice; markPai
   }
   return (
     <form action={formAction} className="flex flex-col gap-3 w-72 border border-paper/10 p-3">
-      <p className="text-sm text-paper/70">Record the payment of {invoice.number}. This cannot be undone.</p>
+      <p className="text-sm text-paper/70">
+        Record the payment of {invoice.number}.
+        {invoice.lines.some((l) => l.kind === "subscription") ? " Marking it paid also renews the subscription by one period." : ""}{" "}
+        It can only be reversed by cancelling the payment.
+      </p>
       <AdminField label="Method" htmlFor={`method-${invoice.id}`}>
         <select id={`method-${invoice.id}`} name="method" defaultValue="bank_transfer" className={fieldInputClass}>
           {PAY_METHODS.map((m) => (
@@ -1112,6 +1134,52 @@ function MarkPaidForm({ invoice, markPaid, nowIso }: { invoice: Invoice; markPai
         </ActionButton>
         <button type="button" onClick={() => setOpen(false)} disabled={pending} className="label text-paper/55 hover:text-paper transition-colors">
           Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+// Cancels a paid invoice. A reason is required (sent to the server, which
+// validates it again); the invoice becomes void and keeps its payment record.
+function CancelPaidForm({ invoice, cancelPaid }: { invoice: Invoice; cancelPaid: CancelPaid }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [state, formAction, pending] = useActionState(cancelPaid.bind(null, invoice.id), {});
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className={linkBtn}>
+        Cancel payment
+      </button>
+    );
+  }
+  return (
+    <form action={formAction} className="flex flex-col gap-3 w-72 border border-paper/10 p-3">
+      <p className="text-sm text-paper/70">
+        Cancel the payment of {invoice.number}? The invoice becomes void, the fee periods and domain payment status it
+        settled are reversed, and the subscription period it renewed is rolled back when nothing changed since. This
+        cannot be undone.
+      </p>
+      <AdminField label="Reason for cancelling this paid invoice" htmlFor={`cancel_reason-${invoice.id}`}>
+        <textarea
+          id={`cancel_reason-${invoice.id}`}
+          name="reason"
+          required
+          maxLength={500}
+          rows={3}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          className={fieldTextareaClass}
+        />
+      </AdminField>
+      {state.error && <p className="label text-accent">{state.error}</p>}
+      <div className="flex items-center gap-3">
+        <ActionButton type="submit" variant="outline" disabled={pending || reason.trim() === ""}>
+          {pending ? "Working…" : "Yes, cancel payment"}
+        </ActionButton>
+        <button type="button" onClick={() => setOpen(false)} disabled={pending} className="label text-paper/55 hover:text-paper transition-colors">
+          Back
         </button>
       </div>
     </form>
