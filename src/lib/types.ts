@@ -43,6 +43,7 @@ export interface Tenant {
   contact_email?: string;
   api_key_last4?: string;
   domain?: string;
+  google_place_id?: string;
   status: TenantStatus;
   created_at: string;
   updated_at: string;

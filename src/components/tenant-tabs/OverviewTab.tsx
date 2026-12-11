@@ -4,8 +4,8 @@ import { apiErrorMessage, safeLoad, type SafeResult } from "@/lib/api/safe";
 import { listServiceClients, listTenantAdminUsers, resolveTenantService } from "@/lib/data/tenant-detail";
 import type { ProductService } from "@/lib/api/digitalservice";
 import { requireToken } from "@/lib/auth/session";
-import { AddAdminForm, ResetPasswordControl, ServiceKeyRotate, TenantKeyPanel } from "@/components/TenantDetailPanels";
-import { addTenantAdminAction, resetAdminPasswordAction, rotateServiceKeyAction, rotateTenantKeyAction } from "@/app/admin/(console)/tenants/actions";
+import { AddAdminForm, GooglePlaceForm, ResetPasswordControl, ServiceKeyRotate, TenantKeyPanel } from "@/components/TenantDetailPanels";
+import { addTenantAdminAction, resetAdminPasswordAction, updateGooglePlaceAction, rotateServiceKeyAction, rotateTenantKeyAction } from "@/app/admin/(console)/tenants/actions";
 import type { Tenant } from "@/lib/types";
 
 const th = "label text-paper/35 font-normal px-4 py-3";
@@ -50,6 +50,12 @@ export default async function OverviewTab({ id, tenant }: { id: string; tenant: 
   return (
     <>
       <TenantKeyPanel last4={tenant.api_key_last4} action={rotateTenantKeyAction.bind(null, id)} />
+
+      <GooglePlaceForm
+        key={tenant.google_place_id ?? ""}
+        current={tenant.google_place_id ?? ""}
+        action={updateGooglePlaceAction.bind(null, id)}
+      />
 
       <section className="flex flex-col gap-3">
         <h2 className="label text-paper/70">Admin accounts</h2>

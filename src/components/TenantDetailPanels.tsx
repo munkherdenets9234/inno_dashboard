@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { ActionButton } from "@/components/Button";
 import AdminField, { fieldInputClass } from "@/components/AdminField";
-import type { AddAdminState, ResetPasswordState, RotateKeyState } from "@/app/admin/(console)/tenants/actions";
+import type { AddAdminState, GooglePlaceFormState, ResetPasswordState, RotateKeyState } from "@/app/admin/(console)/tenants/actions";
 import { validateAdminInvite } from "@/lib/product-service.mjs";
 
 type RotateAction = (prev: RotateKeyState) => Promise<RotateKeyState>;
@@ -158,6 +158,41 @@ export function ResetPasswordControl({
         </>
       )}
       {state.error && <p className="label text-accent">{state.error}</p>}
+    </form>
+  );
+}
+
+type GooglePlaceAction = (prev: GooglePlaceFormState, formData: FormData) => Promise<GooglePlaceFormState>;
+
+export function GooglePlaceForm({ current, action }: { current: string; action: GooglePlaceAction }) {
+  const [state, formAction, pending] = useActionState(action, {});
+
+  return (
+    <form action={formAction} noValidate className="border border-paper/10 p-5 flex flex-col gap-3">
+      <span className="label text-paper/70">Google place ID</span>
+      <div className="flex gap-3 flex-wrap items-end">
+        <AdminField label="Place ID" htmlFor="google-place-id" className="min-w-72">
+          <input
+            id="google-place-id"
+            name="place_id"
+            defaultValue={current}
+            maxLength={200}
+            autoComplete="off"
+            spellCheck={false}
+            aria-describedby="google-place-help"
+            className={fieldInputClass}
+          />
+        </AdminField>
+        <ActionButton type="submit" disabled={pending}>
+          {pending ? "Saving…" : "Save"}
+        </ActionButton>
+      </div>
+      <p id="google-place-help" className="label text-paper/35">
+        Starts with ChIJ. Find it with Google&apos;s Place ID Finder. Leave empty to turn off the Google review link,
+        rating and map.
+      </p>
+      {state.error && <p className="label text-accent">{state.error}</p>}
+      {!state.error && state.saved && <p className="label text-paper">Saved.</p>}
     </form>
   );
 }

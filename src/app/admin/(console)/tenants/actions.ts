@@ -65,6 +65,35 @@ export async function updateTenantProjectAction(
   return { saved: true };
 }
 
+export interface GooglePlaceFormState {
+  error?: string;
+  saved?: boolean;
+}
+
+// Convenience mirror of tenantcore's rule; the service validates again.
+const GOOGLE_PLACE_RE = /^[A-Za-z0-9_-]{10,200}$/;
+
+export async function updateGooglePlaceAction(
+  id: string,
+  _prevState: GooglePlaceFormState,
+  formData: FormData,
+): Promise<GooglePlaceFormState> {
+  const token = await requireToken();
+  const placeId = String(formData.get("place_id") ?? "").trim();
+  if (placeId !== "" && !GOOGLE_PLACE_RE.test(placeId)) {
+    return { error: "Place ID must be 10 to 200 letters, digits, hyphens or underscores." };
+  }
+
+  try {
+    await apiPut(`/admin/tenants/${id}/google-place`, { place_id: placeId }, token);
+  } catch (err) {
+    return { error: err instanceof ApiError ? err.message : "Failed to save." };
+  }
+
+  revalidatePath(`/admin/tenants/${id}`);
+  return { saved: true };
+}
+
 export interface AssignPackageFormState {
   error?: string;
 }
